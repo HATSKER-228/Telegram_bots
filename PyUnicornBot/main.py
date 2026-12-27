@@ -5,6 +5,7 @@ from aiogram import Bot, Dispatcher
 
 from src.config import TOKEN
 from src.tools import numbers as num
+from src.tools import blackjack as bj
 from src import midwares_filters as mwf
 from src.handlers import routers
 
@@ -17,15 +18,19 @@ for router in routers:
     dp.include_router(router)
 
 
+async def notify_stale(stale_chat_ids: list[str], game_name: str) -> None:
+    for str_chat_id in stale_chat_ids:
+        try:
+            await bot.send_message(int(str_chat_id), f'🗑 Гру "{game_name}" видалено через бездіяльність (більше доби без активності).')
+        except Exception:
+            pass  # бота могли видалити з чату/заблокувати за цей час
+
+
 async def cleanup_stale_games_loop() -> None:
     while True:
         await asyncio.sleep(60 * 60)  # раз на годину
-        stale_chat_ids = num.cleanup_stale_games()
-        for str_chat_id in stale_chat_ids:
-            try:
-                await bot.send_message(int(str_chat_id), '🗑 Гру "Числа" видалено через бездіяльність (більше доби без активності).')
-            except Exception:
-                pass  # бота могли видалити з чату/заблокувати за цей час
+        await notify_stale(num.cleanup_stale_games(), 'Числа')
+        await notify_stale(bj.cleanup_stale_games(), 'Блекджек')
 
 
 async def main() -> None:

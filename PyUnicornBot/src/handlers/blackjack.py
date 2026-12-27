@@ -23,6 +23,12 @@ async def cmd_create_game(message: Message) -> None:
         await message.reply('У цьому чаті вже створена гра.')
 
 
+@router.message(Command('bj_cancel'), mwf.GroupOnlyFilter())
+async def cmd_cancel_game(message: Message) -> None:
+    _, msg = bj.cancel_game(message.chat.id, message.from_user.id)
+    await message.reply(msg)
+
+
 @router.callback_query(F.data.startswith('bj_join'))
 async def callback_join_game(callback: CallbackQuery) -> None:
     _, str_chat_id = callback.data.split('/')

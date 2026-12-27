@@ -5,8 +5,9 @@ from random import shuffle
 from src.func_results import BjHitResult, BjStandResult, BjDealerActResult
 from src.tools import user as us
 from src.tools import blackjack_stats as bj_stats
-from src.config import DATA_DIR
+from src.config import DATA_DIR, ADMIN_ID
 
+STALE_TIMEOUT = 24 * 60 * 60
 FILE_PATH = DATA_DIR / 'blackjack.json'
 RESULT_EMOJI: dict[str, str] = {'win': '🏆', 'draw': '🤝', 'lose': '❌'}
 
@@ -376,3 +377,36 @@ def delete_game(chat_id: int) -> None:
     data = load_data()
     if data.pop(str(chat_id), None) is not None:
         save_data(data)
+
+
+def cancel_game(chat_id: int, user_id: int) -> tuple[bool, str]:
+    data = load_data()
+    str_chat_id = str(chat_id)
+
+    if str_chat_id not in data:
+        return False, '⚠️ В цьому чаті не знайдено гри.'
+
+    if user_id != data[str_chat_id]['creator_id'] and user_id != ADMIN_ID:
+        return False, '❌ Скасувати гру може лише організатор.'
+
+    del data[str_chat_id]
+    save_data(data)
+    return True, '❌ Гру в Блекджек скасовано.'
+
+
+def cleanup_stale_games() -> list[str]:
+    data = load_data()
+    now = int(time())
+
+    stale_chat_ids = [
+        str_chat_id for str_chat_id, game in data.items()
+        if now - game.get('updated_at', 0) > STALE_TIMEOUT
+    ]
+
+    for str_chat_id in stale_chat_ids:
+        del data[str_chat_id]
+
+    if stale_chat_ids:
+        save_data(data)
+
+    return stale_chat_ids
