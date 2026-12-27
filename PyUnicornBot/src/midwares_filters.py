@@ -1,8 +1,13 @@
+import asyncio
+import logging
 from aiogram import BaseMiddleware
+from aiogram.client.session.middlewares.base import BaseRequestMiddleware
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.types import Message
 from aiogram.filters import BaseFilter
 from src.tools.user import update_user
 
+MAX_ATTEMPTS = 5
 
 class UserUpdateMiddleware(BaseMiddleware):
     async def __call__(self, handler, event, data):
@@ -17,6 +22,18 @@ class UserUpdateMiddleware(BaseMiddleware):
             update_user(user)
 
         return await handler(event, data)
+
+
+class RetryAfterMiddleware(BaseRequestMiddleware):
+    async def __call__(self, make_request, bot, method):
+        for attempt in range(1, MAX_ATTEMPTS+1):
+            try:
+                return await make_request(bot, method)
+            except TelegramRetryAfter as e:
+                if attempt == MAX_ATTEMPTS:
+                    raise
+                logging.warning(f'429: чекаю {e.retry_after} с (спроба {attempt})')
+                await asyncio.sleep(e.retry_after)
 
 
 class GroupOnlyFilter(BaseFilter):

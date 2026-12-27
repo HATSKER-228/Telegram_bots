@@ -69,14 +69,33 @@ def get_lobby_text(chat_id: int) -> str:
 
 
 def get_round_text(chat_id: int) -> str:
-    active_players: list = load_data()[str(chat_id)]['pending_this_round']
-    players_links = [us.get_user_link(int(uid)) for uid in active_players]
+    game: dict = load_data()[str(chat_id)]
+    pending = game['pending_this_round']
 
     text = f'🎲 Наступний раунд! Оберіть дію.\n\n'
-    if len(players_links) != 0:
-        text += 'Ще не походили:\n' + '\n'.join(f'• {link}' for link in players_links)
+
+    dealer = game['dealer']
+    taken = len(dealer['hand']) - 2
+
+    if dealer['status'] != 'playing':
+        dealer_mark = 'утримався ✋'
+    elif taken > 0:
+        dealer_mark = f'взяв карт: {taken} 🃏'
     else:
-        text += 'Всі походили!'
+        dealer_mark = '⏳'
+
+    text += f'🤵‍♂️ Дилер {dealer_mark}\n'
+
+    for uid, player in game['players'].items():
+        link = us.get_user_link(int(uid))
+        if uid in pending:
+            mark = '⏳'
+        elif player['status'] != 'playing':
+            mark = 'утримався(-лась) ✋'
+        else:
+            mark = 'взяв(-ла) 🃏'
+        text += link + ' ' + mark + '\n'
+
     return text
 
 

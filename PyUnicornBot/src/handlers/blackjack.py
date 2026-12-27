@@ -78,14 +78,10 @@ async def callback_hit(callback: CallbackQuery) -> None:
     if not result.success:
         return
 
-    await callback.bot.send_message(chat_id, text=f'{us.get_user_link(user_id)} взяв(-ла) карту 🃏',
-                                    parse_mode='HTML')
     await callback.message.edit_text(text=bj.get_round_text(chat_id), parse_mode='HTML',
-                                     reply_markup=kb.bj_actions(chat_id))
-    if not result.round_over:
-        return
-
-    await process_dealer_phase(callback.bot, chat_id)
+                                     reply_markup=(kb.bj_actions(chat_id) if not result.round_over else None))
+    if result.round_over:
+        await process_dealer_phase(callback.bot, chat_id)
 
 
 @router.callback_query(F.data.startswith('bj_stand'))
@@ -101,37 +97,24 @@ async def callback_stand(callback: CallbackQuery) -> None:
     if not result.success:
         return
 
-    await callback.bot.send_message(chat_id, text=f'{us.get_user_link(user_id)} завершив(-ла) набирати карти 🏁',
-                                    parse_mode='HTML')
     await callback.message.edit_text(text=bj.get_round_text(chat_id), parse_mode='HTML',
-                                     reply_markup=kb.bj_actions(chat_id))
-    if not result.round_over:
-        return
-
-    await process_dealer_phase(callback.bot, chat_id)
+                                     reply_markup=(kb.bj_actions(chat_id) if not result.round_over else None))
+    if result.round_over:
+        await process_dealer_phase(callback.bot, chat_id)
 
 
 async def process_dealer_phase(bot: Bot, chat_id: int) -> None:
-    await bot.send_message(chat_id, 'Гравці походили! Черга дилера 🤵‍♂️')
-
     while True:
         result = bj.dealer_act(chat_id)
-
-        await bot.send_message(chat_id, result.message)
-
         if not result.success:
             return
 
-        active_players = bj.refresh_pending_round(chat_id)
-
-        if len(active_players) != 0:
-            await bot.send_message(chat_id, text=bj.get_round_text(chat_id),
+        if bj.refresh_pending_round(chat_id):
+            await bot.send_message(chat_id, bj.get_round_text(chat_id),
                                    reply_markup=kb.bj_actions(chat_id), parse_mode='HTML')
             return
 
-        if result.status == 'playing':
-            continue
-
-        break
+        if result.status != 'playing':
+            break
 
     await bot.send_message(chat_id, bj.finish_game(chat_id), parse_mode='HTML')
