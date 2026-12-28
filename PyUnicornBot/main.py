@@ -13,6 +13,7 @@ bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
 dp.update.middleware(mwf.UserUpdateMiddleware())
+bot.session.middleware(mwf.RetryAfterMiddleware())
 
 for router in routers:
     dp.include_router(router)
